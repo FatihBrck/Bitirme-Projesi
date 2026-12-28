@@ -1,0 +1,17 @@
+# Gizli anahtarlar
+.env
+.env.*
+!.env.example
+
+# Çalışma verisi: veritabanı, fotoğraflar, model önbelleği, günlükler
+.raf/
+data/
+
+# Bağımlılıklar ve derleme çıktıları
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+
+.DS_Store

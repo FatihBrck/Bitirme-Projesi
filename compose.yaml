@@ -1,0 +1,66 @@
+name: bitirme-mac
+services:
+  mongo:
+    image: mongo:8.0
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  api:
+    image: bitirme-mac-api:local
+    build:
+      context: .
+      dockerfile: Back/backend/Dockerfile
+    ports:
+      - "127.0.0.1:3100:3100"
+    environment: &node-env
+      MONGO_URI: mongodb://mongo:27017/raf_mac
+      MEDIA_ROOT: /data/media
+      AI_SERVICE_URL: http://ai-service:8100
+      APP_ORIGIN: http://127.0.0.1:3100
+      NODE_ENV: development
+    volumes:
+      - media:/data/media
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100/api/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  worker:
+    image: bitirme-mac-api:local
+    pull_policy: never
+    command: [node, src/worker.js]
+    environment: *node-env
+    volumes:
+      - media:/data/media
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+  ai-service:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Back/ai-service/Dockerfile
+    environment:
+      RAF_OPENAI_API_KEY: ${RAF_OPENAI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - media:/data/media
+      - model-cache:/data/cache
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+volumes:
+  mongo-data:
+  media:
+  model-cache:
